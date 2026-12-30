@@ -1,36 +1,19 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import dompurify from 'dompurify';
 
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};
-
-interface Task {
-  id: string;
-  title: string;
-  description: string;
-  priority: 'low' | 'medium' | 'high' | 'urgent';
-  dueDate: string | null;
-  status: 'backlog' | 'in-progress' | 'done';
-  order: number;
-}
-
 export default function handler(req: NextApiRequest, res: NextApiResponse) {
   const method = req.method;
 
   // GET - fetch tasks with pagination and priority filter
   if (method === 'GET') {
-    const baseUrl = req.headers?.origin || 'http://localhost:3000';
-    const url = new URL(req.url || '/', baseUrl);
+    const url = new URL(req.url || '/', req.headers?.origin || 'http://localhost:3000');
     const priority = url.searchParams.get('priority') as 'low' | 'medium' | 'high' | 'urgent' | null;
     const page = parseInt(url.searchParams.get('page') || '1', 10);
     const limit = parseInt(url.searchParams.get('limit') || '20', 10);
 
     // Simulate database query - in real app, this would be Prisma/supabase/etc.
     // For now, return mock tasks
-    const mockTasks: Task[] = [
+    const mockTasks = [
       { id: '1', title: 'Setup project', description: 'Setup Next.js taskora', priority: 'high', dueDate: null, status: 'backlog', order: 0 },
       { id: '2', title: 'Create task form', description: 'Create task creation form', priority: 'medium', dueDate: null, status: 'in-progress', order: 1 },
       { id: '3', title: 'Implement filtering', description: 'Add priority filtering to task list', priority: 'low', dueDate: null, status: 'backlog', order: 2 },
@@ -78,9 +61,8 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
       ALLOWED_ATTR: [],
     });
 
-    // Create task with sanitized description
     const taskTitle = title || 'Untitled Task';
-    const task: Task = {
+    const task = {
       id: Date.now().toString(),
       title: taskTitle,
       description: sanitizedDescription,
@@ -93,9 +75,9 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
     // In a real app, this would be: prisma.task.create({ data: task });
     // For now, return the created task
     return res.status(200).json({
-      id: Date.now().toString(),
-      title,
-      description: sanitizedDescription,
+      id: task.id,
+      title: task.title,
+      description: task.description,
       priority: task.priority,
       dueDate: task.dueDate,
       status: task.status,

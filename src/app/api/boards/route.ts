@@ -1,19 +1,6 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import dompurify from 'dompurify';
 
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};
-
-interface Board {
-  id: string;
-  name: string;
-  color: string;
-  order: number;
-}
-
 export default function handler(req: NextApiRequest, res: NextApiResponse) {
   const method = req.method;
 
@@ -24,7 +11,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
 
     // Simulate database query - in real app, this would be Prisma/supabase/etc.
     // For now, return mock boards
-    const mockBoards: Board[] = [
+    const mockBoards = [
       { id: '1', name: 'Personal', color: '#3b82f6', order: 0 },
       { id: '2', name: 'Work', color: '#10b981', order: 1 },
       { id: '3', name: 'Study', color: '#f59e0b', order: 2 },
@@ -56,7 +43,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
       return res.status(400).json({ error: 'Board name is required' });
     }
 
-    const newBoard: Board = {
+    const newBoard = {
       id: Date.now().toString(),
       name: name,
       color: color || '#3b82f6',

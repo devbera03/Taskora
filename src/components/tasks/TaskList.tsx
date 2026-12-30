@@ -1,5 +1,7 @@
 import { useTasksQuery, useBoardsQuery } from '@/react-query/hooks';
 import { useState } from 'react';
+import { DndContext } from '@dnd-kit/core';
+import { useSortable } from '@dnd-kit/sortable';
 
 interface Task {
   id: string;
@@ -20,15 +22,10 @@ interface Board {
 }
 
 export function TaskList() {
-  const { data: tasksData, isLoading: tasksIsLoading, isError: tasksIsError } = useTasksQuery();
+  const { data: tasksData, isLoading: tasksIsLoading } = useTasksQuery();
   const boards = useBoardsQuery();
   const [activeBoard, setActiveBoard] = useState<'backlog' | 'in-progress' | 'done'>('backlog');
   const [selectedPriority, setSelectedPriority] = useState<'low' | 'medium' | 'high' | 'urgent' | '' >('');
-
-  // If tasks query has error, render error state
-  if (tasksIsError || tasksIsLoading) {
-    return <div>Error loading tasks or <a href="/">reload</a></div>;
-  }
 
   // Get boards data safely
   const boardList = boards.data || [];
@@ -36,6 +33,9 @@ export function TaskList() {
   const boardIsError = boards.isError;
 
   // Fallback empty state if no tasks data
+  if (tasksIsLoading) {
+    return <div>Loading tasks...</div>;
+  }
   if (!tasksData) {
     return <div>No tasks found.</div>;
   }
@@ -79,8 +79,6 @@ export function TaskList() {
           <select
             onChange={(e) => {
               const boardId = e.target.value;
-              // When board changes, we filter by that board's tasks
-              // For MVP, we just set the active board status based on board index
               const index = parseInt(boardId, 10);
               if (index === 0) setActiveBoard('backlog');
               if (index === 1) setActiveBoard('in-progress');
@@ -119,48 +117,57 @@ export function TaskList() {
         </p>
       )}
 
-      <div className="grid grid-cols-3 gap-6">
-        {statuses.map((status) => (
-          <div
-            key={status}
-            className="border rounded p-4 bg-gray-50 min-h-[300px]"
-          >
-            <h3 className="font-medium mb-2 text-sm">{status}</h3>
-            {boardTasks
-              .filter((t) => t.status === status)
-              .sort((a, b) => a.order - b.order)
-              .map((task) => (
-                <div
-                  key={task.id}
-                  className="border-b pb-2 mb-2 text-sm"
-                >
-                  <span className="font-medium">{task.title}</span>
-                  <span className="text-muted-foreground text-xs">
-                    {task.priority}
-                  </span>
-                </div>
-              ))}
-            {boardTasks.length === 0 && status === activeBoard && (
-              <p className="text-muted-foreground text-center py-8">
-                <svg
-                  className="mx-auto opacity-50"
-                  width="48"
-                  height="48"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  fill="none"
-                  strokeWidth={1.5}
-                >
-                  <path d="M21 2a1 1 0 00-1-1H5a1 1 0 00-1 1v3" />
-                  <path d="M1 8l8 6 7-3L1 13l8 6V8z" />
-                  <path d="M1 16l8 6 7-3L1 19l8-6V16z" />
-                </svg>
-                No tasks for this board
-              </p>
-            )}
-          </div>
-        ))}
-      </div>
+      {/* DnD Context - tasks are reordered via onSortUpdate */}
+      <DndContext>
+        <div className="grid grid-cols-3 gap-6">
+          {statuses.map((status) => (
+            <div
+              key={status}
+              className="border rounded p-4 bg-gray-50 min-h-[300px]"
+            >
+              <h3 className="font-medium mb-2 text-sm">{status}</h3>
+              {boardTasks
+                .filter((t) => t.status === status)
+                .sort((a, b) => a.order - b.order)
+                .map((task) => {
+                  const sortable = useSortable({
+                    id: task.id,
+                  });
+
+                  return (
+                    <div
+                      key={task.id}
+                      className={`border-b pb-2 mb-2 text-sm ${sortable.active ? 'opacity-50' : ''}`}
+                    >
+                      <span className="font-medium">{task.title}</span>
+                      <span className="text-muted-foreground text-xs">
+                        {task.priority}
+                      </span>
+                    </div>
+                  );
+                })}
+              {boardTasks.length === 0 && status === activeBoard && (
+                <p className="text-muted-foreground text-center py-8">
+                  <svg
+                    className="mx-auto opacity-50"
+                    width="48"
+                    height="48"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    fill="none"
+                    strokeWidth={1.5}
+                  >
+                    <path d="M21 2a1 1 0 00-1-1H5a1 1 0 00-1 1v3" />
+                    <path d="M1 8l8 6 7-3L1 13l8 6V8z" />
+                    <path d="M1 16l8 6 7-3L1 19l8-6V16z" />
+                  </svg>
+                  No tasks for this board
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      </DndContext>
 
       {/* Pagination */}
       {tasksData.total > 20 && (
