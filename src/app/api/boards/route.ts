@@ -1,60 +1,32 @@
-import { NextApiRequest, NextApiResponse } from 'next';
-import dompurify from 'dompurify';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import { createBoard, listBoards } from '@/lib/store';
+import { sanitizeText } from '@/lib/sanitize';
 
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
-  const method = req.method;
+const COLOR_PATTERN = /^#[0-9a-fA-F]{3,8}$/;
 
-  // GET - fetch all boards
-  if (method === 'GET') {
-    const baseUrl = req.headers?.origin || 'http://localhost:3000';
-    const url = new URL(req.url || '/', baseUrl);
+export async function GET() {
+  return NextResponse.json({ boards: listBoards() });
+}
 
-    // Simulate database query - in real app, this would be Prisma/supabase/etc.
-    // For now, return mock boards
-    const mockBoards = [
-      { id: '1', name: 'Personal', color: '#3b82f6', order: 0 },
-      { id: '2', name: 'Work', color: '#10b981', order: 1 },
-      { id: '3', name: 'Study', color: '#f59e0b', order: 2 },
-    ];
-
-    return res.status(200).json({
-      boards: mockBoards,
-    });
+export async function POST(request: NextRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
-  // POST - create a new board
-  if (method === 'POST') {
-    if (req.method !== 'POST') {
-      return res.status(405).json({ error: 'Method not allowed' });
-    }
-
-    // Parse JSON body manually
-    let body: { name?: string; color?: string };
-    try {
-      body = JSON.parse(req.body || '{}');
-    } catch (e) {
-      return res.status(400).json({ error: 'Invalid JSON' });
-    }
-
-    const { name, color } = body;
-
-    // Validate required field
-    if (!name) {
-      return res.status(400).json({ error: 'Board name is required' });
-    }
-
-    const newBoard = {
-      id: Date.now().toString(),
-      name: name,
-      color: color || '#3b82f6',
-      order: 0, // will be recalculated
-    };
-
-    // In a real app, this would be: prisma.board.create({ data: newBoard });
-    // For now, return the created board
-    return res.status(200).json(newBoard);
+  const name = sanitizeText(body.name);
+  if (!name) {
+    return NextResponse.json(
+      { error: 'Board name is required' },
+      { status: 400 }
+    );
   }
 
-  // Method not allowed
-  return res.status(405).json({ error: 'Method not allowed' });
+  const colorRaw = typeof body.color === 'string' ? body.color : '';
+  const color = COLOR_PATTERN.test(colorRaw) ? colorRaw : '#7b68ee';
+
+  const board = createBoard({ name, color });
+  return NextResponse.json(board, { status: 201 });
 }

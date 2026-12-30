@@ -41,6 +41,9 @@ yarn-error.log*
 _captures/
 _reference/
 
+# local Taskora data store (JSON + uploads)
+/data/
+
 # local sqlite database
 /prisma/*.db
 /prisma/*.db-journal

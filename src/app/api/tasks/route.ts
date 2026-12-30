@@ -1,90 +1,120 @@
-import { NextApiRequest, NextApiResponse } from 'next';
-import dompurify from 'dompurify';
+﻿import { NextRequest, NextResponse } from 'next/server';
+import {
+  ASSIGNEES,
+  createTask,
+  getBoard,
+  listTasks,
+  TASK_PRIORITIES,
+  TASK_STATUSES,
+  type TaskPriority,
+  type TaskStatus,
+} from '@/lib/store';
+import { sanitizeText } from '@/lib/sanitize';
 
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
-  const method = req.method;
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
 
-  // GET - fetch tasks with pagination and priority filter
-  if (method === 'GET') {
-    const url = new URL(req.url || '/', req.headers?.origin || 'http://localhost:3000');
-    const priority = url.searchParams.get('priority') as 'low' | 'medium' | 'high' | 'urgent' | null;
-    const page = parseInt(url.searchParams.get('page') || '1', 10);
-    const limit = parseInt(url.searchParams.get('limit') || '20', 10);
+  const priorityParam = searchParams.get('priority');
+  const priority = TASK_PRIORITIES.includes(priorityParam as TaskPriority)
+    ? (priorityParam as TaskPriority)
+    : null;
 
-    // Simulate database query - in real app, this would be Prisma/supabase/etc.
-    // For now, return mock tasks
-    const mockTasks = [
-      { id: '1', title: 'Setup project', description: 'Setup Next.js taskora', priority: 'high', dueDate: null, status: 'backlog', order: 0 },
-      { id: '2', title: 'Create task form', description: 'Create task creation form', priority: 'medium', dueDate: null, status: 'in-progress', order: 1 },
-      { id: '3', title: 'Implement filtering', description: 'Add priority filtering to task list', priority: 'low', dueDate: null, status: 'backlog', order: 2 },
-      { id: '4', title: 'Build kanban board', description: 'Implement drag-and-drop kanban board', priority: 'urgent', dueDate: null, status: 'done', order: 3 },
-      { id: '5', title: 'Add task comments', description: 'Add comment functionality to tasks', priority: 'medium', dueDate: null, status: 'backlog', order: 4 },
-    ];
+  const statusParam = searchParams.get('status');
+  const status = TASK_STATUSES.includes(statusParam as TaskStatus)
+    ? (statusParam as TaskStatus)
+    : null;
 
-    // Apply priority filter if specified
-    let filteredTasks = mockTasks;
-    if (priority) {
-      filteredTasks = filteredTasks.filter(t => t.priority === priority);
-    }
+  const boardId = searchParams.get('boardId') || null;
+  const page = Number.parseInt(searchParams.get('page') || '1', 10);
+  const limit = Number.parseInt(searchParams.get('limit') || '20', 10);
 
-    // Apply pagination
-    const startIndex = (page - 1) * limit;
-    const paginatedTasks = filteredTasks.slice(startIndex, startIndex + limit);
+  const result = listTasks({
+    boardId,
+    priority,
+    status,
+    page: Number.isFinite(page) ? page : 1,
+    limit: Number.isFinite(limit) ? limit : 20,
+  });
 
-    return res.status(200).json({
-      tasks: paginatedTasks,
-      total: filteredTasks.length,
-      page,
-      totalPages: Math.ceil(filteredTasks.length / limit),
-    });
+  return NextResponse.json(result);
+}
+
+export async function POST(request: NextRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
-  // POST - create a new task
-  if (method === 'POST') {
-    if (req.method !== 'POST') {
-      return res.status(405).json({ error: 'Method not allowed' });
-    }
-
-    // Parse JSON body manually
-    let body: { title?: string; description?: string; priority?: string; dueDate?: string };
-    try {
-      body = JSON.parse(req.body || '{}');
-    } catch (e) {
-      return res.status(400).json({ error: 'Invalid JSON' });
-    }
-
-    const { title, description, priority, dueDate } = body;
-
-    // Server-side HTML sanitization with dompurify
-    const sanitizedDescription = dompurify.sanitize(description || '', {
-      ALLOWED_TAGS: [],
-      ALLOWED_ATTR: [],
-    });
-
-    const taskTitle = title || 'Untitled Task';
-    const task = {
-      id: Date.now().toString(),
-      title: taskTitle,
-      description: sanitizedDescription,
-      priority: (priority || 'low') as 'low' | 'medium' | 'high' | 'urgent',
-      dueDate: dueDate ? dueDate : null,
-      status: 'backlog',
-      order: 0, // will be recalculated by server
-    };
-
-    // In a real app, this would be: prisma.task.create({ data: task });
-    // For now, return the created task
-    return res.status(200).json({
-      id: task.id,
-      title: task.title,
-      description: task.description,
-      priority: task.priority,
-      dueDate: task.dueDate,
-      status: task.status,
-      order: task.order,
-    });
+  const title = sanitizeText(body.title);
+  if (!title) {
+    return NextResponse.json({ error: 'Title is required' }, { status: 400 });
   }
 
-  // Method not allowed
-  return res.status(405).json({ error: 'Method not allowed' });
+  const description = sanitizeText(body.description);
+
+  let assignee: string | undefined;
+  if (body.assignee !== undefined && body.assignee !== null) {
+    if (typeof body.assignee !== 'string') {
+      return NextResponse.json({ error: 'Invalid assignee' }, { status: 400 });
+    }
+    const cleaned = sanitizeText(body.assignee);
+    if (cleaned) {
+      if (!(ASSIGNEES as readonly string[]).includes(cleaned)) {
+        return NextResponse.json(
+          { error: 'Invalid assignee' },
+          { status: 400 }
+        );
+      }
+      assignee = cleaned;
+    }
+  }
+
+  let priority: TaskPriority = 'low';
+  if (body.priority !== undefined && body.priority !== null) {
+    if (
+      typeof body.priority !== 'string' ||
+      !TASK_PRIORITIES.includes(body.priority as TaskPriority)
+    ) {
+      return NextResponse.json({ error: 'Invalid priority' }, { status: 400 });
+    }
+    priority = body.priority as TaskPriority;
+  }
+
+  let status: TaskStatus = 'backlog';
+  if (body.status !== undefined && body.status !== null) {
+    if (
+      typeof body.status !== 'string' ||
+      !TASK_STATUSES.includes(body.status as TaskStatus)
+    ) {
+      return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
+    }
+    status = body.status as TaskStatus;
+  }
+
+  const dueDate =
+    typeof body.dueDate === 'string' && body.dueDate.trim() !== ''
+      ? body.dueDate
+      : null;
+
+  let boardId: string | null = null;
+  if (typeof body.boardId === 'string' && body.boardId !== '') {
+    if (!getBoard(body.boardId)) {
+      return NextResponse.json({ error: 'Board not found' }, { status: 400 });
+    }
+    boardId = body.boardId;
+  }
+
+  const task = createTask({
+    title,
+    description,
+    priority,
+    dueDate,
+    status,
+    boardId,
+    assignee,
+  });
+
+  return NextResponse.json(task, { status: 201 });
 }

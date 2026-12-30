@@ -1,74 +1,83 @@
-import { NextApiRequest, NextApiResponse } from 'next';
-import formidable from 'formidable';
+import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import os from 'os';
+import crypto from 'crypto';
+import { addAttachment, getTask, listAttachments, UPLOAD_DIR } from '@/lib/store';
 
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
-interface Attachment {
-  id: string;
-  name: string;
-  path: string; // relative path or URL
-  taskId: string;
-  createdAt: string;
-  user: string;
+interface RouteContext {
+  params: Promise<{ id: string }>;
 }
 
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
-  const method = req.method;
+export async function GET(_request: NextRequest, context: RouteContext) {
+  const { id } = await context.params;
+  if (!getTask(id)) {
+    return NextResponse.json({ error: 'Task not found' }, { status: 404 });
+  }
+  return NextResponse.json(listAttachments(id));
+}
 
-  // POST - upload an attachment to a task
-  if (method === 'POST') {
-    if (req.method !== 'POST') {
-      return res.status(405).json({ error: 'Method not allowed' });
-    }
-
-    return new Promise((resolve) => {
-      const form = formidable({
-        uploadDir: fs.mkdtempSync(path.join(os.tmpdir(), 'taskora-attachments')),
-        keepExtensions: true,
-        maxFiles: 1,
-        maxFileSize: 10 * 1024 * 1024, // 10MB
-      });
-
-      form.parse(req, (err, fields, files) => {
-        if (err) {
-          return res.status(400).json({ error: 'Failed to parse form data' });
-        }
-
-        const file = files.file as any;
-        if (!file) {
-          return res.status(400).json({ error: 'No file uploaded' });
-        }
-
-        const { taskId } = fields.taskId ? { taskId: fields.taskId[0] } : {};
-        if (!taskId) {
-          return res.status(400).json({ error: 'Task ID is required' });
-        }
-
-        // In a real app, move the file to permanent storage
-        // For now, just return file info
-        const attachment: Attachment = {
-          id: Date.now().toString(),
-          name: file.originalName || file.newFilename || file.newName || 'unknown',
-          path: '/attachments/' + (file.newFilename || file.newName || 'unknown'),
-          taskId: taskId,
-          createdAt: new Date().toISOString(),
-          user: 'you',
-        };
-
-        // In a real app, this would be: prisma.attachment.create({ data: attachment });
-        // For now, return the created attachment
-        return res.status(200).json(attachment);
-      });
-    });
+export async function POST(request: NextRequest, context: RouteContext) {
+  const { id } = await context.params;
+  if (!getTask(id)) {
+    return NextResponse.json({ error: 'Task not found' }, { status: 404 });
   }
 
-  // Method not allowed
-  return res.status(405).json({ error: 'Method not allowed' });
+  const declaredLength = Number(request.headers.get('content-length') ?? '');
+  if (
+    Number.isFinite(declaredLength) &&
+    declaredLength > MAX_FILE_SIZE + 128 * 1024
+  ) {
+    return NextResponse.json(
+      { error: 'File exceeds the 10MB limit' },
+      { status: 413 }
+    );
+  }
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json(
+      { error: 'Failed to parse form data' },
+      { status: 400 }
+    );
+  }
+
+  const file = formData.get('file');
+  if (!file || typeof file === 'string') {
+    return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });
+  }
+
+  if (file.size > MAX_FILE_SIZE) {
+    return NextResponse.json(
+      { error: 'File exceeds the 10MB limit' },
+      { status: 413 }
+    );
+  }
+
+  const originalName = file.name || 'file';
+  const safeName = originalName.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const storedName = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}-${safeName}`;
+
+  try {
+    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+    const buffer = Buffer.from(await file.arrayBuffer());
+    fs.writeFileSync(path.join(UPLOAD_DIR, storedName), buffer);
+  } catch {
+    return NextResponse.json(
+      { error: 'Failed to store file' },
+      { status: 500 }
+    );
+  }
+
+  const attachment = addAttachment({
+    taskId: id,
+    name: originalName,
+    storedName,
+    size: file.size,
+  });
+
+  return NextResponse.json(attachment, { status: 201 });
 }
