@@ -10,6 +10,13 @@ export interface Task {
   order: number;
 }
 
+export interface Board {
+  id: string;
+  name: string;
+  color: string;
+  order: number;
+}
+
 export interface TasksQueryResult {
   tasks: Task[];
   total: number;
@@ -50,5 +57,20 @@ export const useTasksQuery = (options?: {
     },
     staleTime: 1000 * 60 * 5,
     refetchInterval: 1000 * 60 * 2, // refetch every 2 minutes for live updates
+  });
+};
+
+/**
+ * Fetches all boards from the API.
+ */
+export const useBoardsQuery = () => {
+  return useQuery<Board[]>({
+    queryKey: ['boards'],
+    queryFn: async () => {
+      const res = await fetch('/api/boards');
+      if (!res.ok) throw new Error('Failed to fetch boards');
+      return res.json();
+    },
+    staleTime: 1000 * 60 * 10,
   });
 };

@@ -1,4 +1,4 @@
-import { useTasksQuery } from '@/react-query/hooks';
+import { useTasksQuery, useBoardsQuery } from '@/react-query/hooks';
 import { useState } from 'react';
 
 interface Task {
@@ -9,24 +9,46 @@ interface Task {
   dueDate: string | null;
   status: 'backlog' | 'in-progress' | 'done';
   order: number;
+  boardId?: string;
+}
+
+interface Board {
+  id: string;
+  name: string;
+  color: string;
+  order: number;
 }
 
 export function TaskList() {
-  const { data, isLoading, isError } = useTasksQuery();
+  const { data: tasksData, isLoading: tasksIsLoading, isError: tasksIsError } = useTasksQuery();
+  const boards = useBoardsQuery();
   const [activeBoard, setActiveBoard] = useState<'backlog' | 'in-progress' | 'done'>('backlog');
   const [selectedPriority, setSelectedPriority] = useState<'low' | 'medium' | 'high' | 'urgent' | '' >('');
 
-  if (!data || isLoading) {
-    return <div>Loading tasks...</div>;
+  // If tasks query has error, render error state
+  if (tasksIsError || tasksIsLoading) {
+    return <div>Error loading tasks or <a href="/">reload</a></div>;
   }
 
-  const filteredTasks = data.tasks.filter(t => t.status === activeBoard);
-  const priorityFilteredTasks = selectedPriority
-    ? filteredTasks.filter(t => t.priority === selectedPriority)
-    : filteredTasks;
+  // Get boards data safely
+  const boardList = boards.data || [];
+  const boardIsLoading = boards.isLoading;
+  const boardIsError = boards.isError;
+
+  // Fallback empty state if no tasks data
+  if (!tasksData) {
+    return <div>No tasks found.</div>;
+  }
+
+  // Filter tasks by active board
+  let boardTasks = tasksData.tasks;
+  if (activeBoard) {
+    boardTasks = tasksData.tasks.filter(t => t.status === activeBoard);
+  }
+
+  const filteredTasks = boardTasks.filter(t => !selectedPriority || t.priority === selectedPriority);
 
   const statuses = ['backlog', 'in-progress', 'done'];
-  const pageSize = 20;
 
   return (
     <div className="space-y-6">
@@ -46,6 +68,57 @@ export function TaskList() {
         </select>
       </div>
 
+      {/* Board Switcher Sidebar */}
+      {boardIsLoading ? (
+        <p>Loading boards...</p>
+      ) : boardIsError ? (
+        <p className="text-red-500">Error loading boards</p>
+      ) : boardList.length > 0 ? (
+        <div className="border-b pb-4 mb-4">
+          <h3 className="text-sm font-medium text-muted-foreground mb-2">Boards</h3>
+          <select
+            onChange={(e) => {
+              const boardId = e.target.value;
+              // When board changes, we filter by that board's tasks
+              // For MVP, we just set the active board status based on board index
+              const index = parseInt(boardId, 10);
+              if (index === 0) setActiveBoard('backlog');
+              if (index === 1) setActiveBoard('in-progress');
+              if (index === 2) setActiveBoard('done');
+            }}
+            className="border rounded p-2 w-48 mb-2"
+          >
+            <option value="0">All Boards</option>
+            {boardList.map((board, index) => (
+              <option
+                key={board.id}
+                value={String(index + 1)}
+                style={{ color: board.color, backgroundColor: board.color }}
+              >
+                {board.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : (
+        <p className="text-muted-foreground text-sm">
+          <svg
+            className="mr-2 opacity-50"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            fill="none"
+            strokeWidth={1.5}
+          >
+            <path d="M21 2a1 1 0 00-1-1H5a1 1 0 00-1 1v3" />
+            <path d="M1 8l8 6 7-3L1 13l8 6V8z" />
+            <path d="M1 16l8 6 7-3L1 19l8-6V16z" />
+          </svg>
+          No boards found. Create one above.
+        </p>
+      )}
+
       <div className="grid grid-cols-3 gap-6">
         {statuses.map((status) => (
           <div
@@ -53,9 +126,8 @@ export function TaskList() {
             className="border rounded p-4 bg-gray-50 min-h-[300px]"
           >
             <h3 className="font-medium mb-2 text-sm">{status}</h3>
-            {filteredTasks
+            {boardTasks
               .filter((t) => t.status === status)
-              .filter((t) => !selectedPriority || t.priority === selectedPriority)
               .sort((a, b) => a.order - b.order)
               .map((task) => (
                 <div
@@ -68,7 +140,7 @@ export function TaskList() {
                   </span>
                 </div>
               ))}
-            {priorityFilteredTasks.length === 0 && status === activeBoard && (
+            {boardTasks.length === 0 && status === activeBoard && (
               <p className="text-muted-foreground text-center py-8">
                 <svg
                   className="mx-auto opacity-50"
@@ -91,16 +163,16 @@ export function TaskList() {
       </div>
 
       {/* Pagination */}
-      {data.total > pageSize && (
+      {tasksData.total > 20 && (
         <div className="mt-6 flex justify-between text-sm text-muted-foreground">
-          <span>Showing {data.page} of {data.totalPages} pages</span>
+          <span>Showing {tasksData.page} of {tasksData.totalPages} pages</span>
           <span>
-            {data.page > 1 ? (
+            {tasksData.page > 1 ? (
               '< Prev'
             ) : (
               'Prev'
             )}
-            {data.page < data.totalPages ? (
+            {tasksData.page < tasksData.totalPages ? (
               'Next >'
             ) : (
               'Next'
