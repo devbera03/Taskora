@@ -8,6 +8,14 @@ export interface Task {
   dueDate: string | null;
   status: 'backlog' | 'in-progress' | 'done';
   order: number;
+  boardId?: string;
+}
+
+export interface Comment {
+  id: string;
+  text: string;
+  createdAt: string;
+  user: string;
 }
 
 export interface Board {
@@ -72,5 +80,22 @@ export const useBoardsQuery = () => {
       return res.json();
     },
     staleTime: 1000 * 60 * 10,
+  });
+};
+
+/**
+ * Fetches comments for a specific task.
+ * 
+ * @param taskId - The task ID to fetch comments for
+ */
+export const useTaskComments = (taskId: string) => {
+  return useQuery<Comment[]>({
+    queryKey: ['comments', taskId],
+    queryFn: async () => {
+      const res = await fetch(`/api/tasks/${taskId}/comments`);
+      if (!res.ok) throw new Error('Failed to fetch comments');
+      return res.json();
+    },
+    staleTime: 1000 * 60 * 5,
   });
 };
