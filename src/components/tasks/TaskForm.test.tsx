@@ -4,10 +4,6 @@ import * as userEvent from '@testing-library/user-event';
 import { TaskForm } from './TaskForm';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-vi.mock('@/app/api/tasks/route', async () => ({
-  createTask: vi.fn(),
-}));
-
 const queryClient = new QueryClient();
 
 describe('TaskCreation', () => {
@@ -18,7 +14,7 @@ describe('TaskCreation', () => {
         <TaskForm />
       </QueryClientProvider>
     );
-    await user.click(screen.getByTestId('task-form-create-btn'));
+    await user.click(screen.getByRole('button', { name: 'Create', type: 'submit' }));
     screen.getByText('Title is required');
   });
 
@@ -33,7 +29,6 @@ describe('TaskCreation', () => {
     await user.type(input, '<script>alert("xss")</script>');
     const button = screen.getAllByRole('button', { name: 'Create', type: 'submit' })[0];
     await user.click(button);
-    // Server-side dompurify should strip script tags; UI should not render <script>
     expect(screen.queryByText('alert')).toBeNull();
   });
 });
