@@ -13,7 +13,7 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 
   // Parse JSON body manually
-  let body = {};
+  let body: { title?: string; description?: string; priority?: string; dueDate?: string };
   try {
     body = JSON.parse(req.body || '{}');
   } catch (e) {
