@@ -10,19 +10,45 @@ export interface Task {
   order: number;
 }
 
-export const useTasksQuery = () => {
-  return useQuery<Task[]>({
-    queryKey: ['tasks'],
+export interface TasksQueryResult {
+  tasks: Task[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
+/**
+ * Fetches tasks from the API with optional priority filtering and pagination.
+ * 
+ * @param options.priority - Optional priority filter ('low' | 'medium' | 'high' | 'urgent')
+ * @param options.page - Page number (default: 1)
+ * @param options.limit - Items per page (default: 20, max: 100)
+ */
+export const useTasksQuery = (options?: {
+  priority?: 'low' | 'medium' | 'high' | 'urgent';
+  page?: number;
+  limit?: number;
+}) => {
+  const priority = options?.priority;
+  const page = options?.page ?? 1;
+  const limit = options?.limit ?? 20;
+
+  return useQuery<TasksQueryResult>({
+    queryKey: ['tasks', { priority, page, limit }],
     queryFn: async () => {
       const url = new URL('/api/tasks', window.location.origin);
-      const priority = new URLSearchParams(url.search).get('priority');
+      
       if (priority) {
         url.searchParams.set('priority', priority);
       }
+      url.searchParams.set('page', String(page));
+      url.searchParams.set('limit', String(limit));
+
       const res = await fetch(url);
       if (!res.ok) throw new Error('Failed to fetch tasks');
       return res.json();
     },
     staleTime: 1000 * 60 * 5,
+    refetchInterval: 1000 * 60 * 2, // refetch every 2 minutes for live updates
   });
 };
