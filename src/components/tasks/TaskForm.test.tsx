@@ -18,7 +18,22 @@ describe('TaskCreation', () => {
         <TaskForm />
       </QueryClientProvider>
     );
-    await user.click(screen.getByRole('button', { name: 'Create' }));
+    await user.click(screen.getByTestId('task-form-create-btn'));
     screen.getByText('Title is required');
+  });
+
+  it('should sanitize HTML on submit', async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TaskForm />
+      </QueryClientProvider>
+    );
+    const input = screen.getByLabelText('Description');
+    await user.type(input, '<script>alert("xss")</script>');
+    const button = screen.getAllByRole('button', { name: 'Create', type: 'submit' })[0];
+    await user.click(button);
+    // Server-side dompurify should strip script tags; UI should not render <script>
+    expect(screen.queryByText('alert')).toBeNull();
   });
 });

@@ -9,7 +9,7 @@ export function TaskForm() {
   });
 
   const mutation = useMutation({
-    mutationFn: async (data: { title: string; priority?: string; dueDate?: string }) => {
+    mutationFn: async (data: { title: string; description: string; priority?: string; dueDate?: string }) => {
       const res = await fetch('/api/tasks', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -23,7 +23,7 @@ export function TaskForm() {
     },
   });
 
-  const onSubmit = async (data: { title: string; priority?: string; dueDate?: string }) => {
+  const onSubmit = async (data: { title: string; description: string; priority?: string; dueDate?: string }) => {
     await mutation.mutateAsync(data);
   };
 
@@ -60,7 +60,18 @@ export function TaskForm() {
         />
       </div>
 
-      <button type="submit" className="mt-4 bg-primary text-white px-4 py-2 rounded" disabled={isSubmiting}>
+      <div>
+        <label htmlFor="description">Description</label>
+        <textarea
+          {...register('description')}
+          id="description"
+          rows={3}
+          className="border rounded w-full p-2"
+        />
+        {errors.description && <p className="text-red-500 text-sm mt-1" role="alert">{errors.description.message}</p>}
+      </div>
+
+      <button type="submit" className="mt-4 bg-primary text-white px-4 py-2 rounded" disabled={isSubmiting} data-testid="task-form-create-btn">
         Create
       </button>
     </form>
