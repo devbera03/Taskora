@@ -7,7 +7,7 @@
 <p align="center">
   <strong>One workspace built to plan &amp; ship.</strong><br />
   A modern, local-first work management app with a polished marketing site, a full task workspace,
-  drag-and-drop boards, and a little bit of AI-flavoured magic — all in one codebase.
+  drag-and-drop boards, and a little bit of everyday magic — all in one codebase.
 </p>
 
 <p align="center">
@@ -55,7 +55,7 @@ uploads in a companion folder), so you can spin it up, play with it, and reset t
 - **Search, filters & sorting**: full-text search, priority and assignee filters, and manual / priority / due date / title sorting.
 - **Notifications panel** surfacing overdue, due-soon, and urgent tasks; clicking a notification opens the task directly.
 - **Chat panel** with seeded team conversation, message send, and auto-scroll.
-- **Brain panel** — a deterministic, rule-based assistant that answers questions about your tasks, workload, priorities, and due dates.
+- **Brain panel** — a deterministic, rule-based workspace helper that answers questions about your tasks, workload, priorities, and due dates.
 - **My tasks** shortcut, clipboard share, pagination, toast feedback, and empty / no-match states.
 - **Responsive shell**: desktop layout with side rail + sidebar + main panel; mobile drawer, stacked toolbar, and overlay panels.
 
@@ -293,7 +293,7 @@ npm run build
 
 - **Local-first by design:** The JSON store is ideal for a single-user demo and offline development.
   For multi-user production use, the `store.ts` boundary is the natural seam to swap in Prisma + SQLite/PostgreSQL.
-- **Deterministic Brain:** `buildBrainReply` is rule-based and works entirely offline — no keys, no network calls.
+- **Deterministic Brain:** `buildBrainReply` is rule-based and works entirely offline — no external services, no keys, no network calls.
 - **No authentication layer:** Assignees and "My tasks" are demo identities. Add auth before exposing
   write endpoints beyond your machine.
 - **Cache Components:** `/app` is a client workspace wrapped in `<Suspense>` so it prerenders safely

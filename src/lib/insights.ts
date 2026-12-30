@@ -20,7 +20,7 @@ function dueSuffix(task: Task, today: Date): string {
 }
 
 /**
- * Deterministic, local "Brain" assistant. Answers common workspace questions
+ * Deterministic, local "Brain" workspace helper. Answers common questions
  * from the task list without any network call.
  */
 export function buildBrainReply(
@@ -137,7 +137,7 @@ export function buildBrainReply(
 
   // Greeting
   if (/^(hi|hello|hey)\b/.test(q)) {
-    return "Hi! I'm Brain — your Taskora assistant. I can summarize your work, find what's due soon, or tell you what to focus on. Try \"Summarize my tasks\".";
+    return "Hi! I'm Brain — your Taskora workspace helper. I can summarize your work, find what's due soon, or tell you what to focus on. Try \"Summarize my tasks\".";
   }
 
   // Fallback

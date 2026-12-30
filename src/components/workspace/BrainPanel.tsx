@@ -7,14 +7,14 @@ import type { Task } from '@/lib/task-utils';
 
 interface BrainMessage {
   id: string;
-  role: 'user' | 'assistant';
+  role: 'user' | 'brain';
   text: string;
 }
 
 const WELCOME: BrainMessage = {
   id: 'brain-welcome',
-  role: 'assistant',
-  text: "Hi! I'm Brain — your Taskora assistant. Ask me about your tasks, deadlines, or what to focus on next.",
+  role: 'brain',
+  text: "Hi! I'm Brain — your Taskora workspace helper. Ask me about your tasks, deadlines, or what to focus on next.",
 };
 
 export function BrainPanel({
@@ -41,7 +41,7 @@ export function BrainPanel({
     setMessages((current) => [
       ...current,
       { id: `brain-user-${counter.current}`, role: 'user', text: question },
-      { id: `brain-reply-${counter.current}`, role: 'assistant', text: reply },
+      { id: `brain-reply-${counter.current}`, role: 'brain', text: reply },
     ]);
     setInput('');
   };
@@ -65,7 +65,7 @@ export function BrainPanel({
             <h2 className="truncate text-[14px] font-bold tracking-[-0.01em] text-ink">
               Brain
             </h2>
-            <p className="text-[11px] text-faint">Workspace assistant</p>
+            <p className="text-[11px] text-faint">Workspace helper</p>
           </div>
         </div>
         <button
